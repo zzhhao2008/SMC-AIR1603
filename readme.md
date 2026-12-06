@@ -46,6 +46,8 @@
 | `luadb/drv/airui_ini.lua` | `airui` 初始化与 hzfont 字号预转换 |
 | `luadb/ui/ui_home.lua` | 首页（安卓 14 风格深色主题：壁纸/渐变背景 + 时钟问候/状态胶囊 + 4 列毛玻璃卡片，圆形彩色应用图标） |
 | `luadb/ui/ui_boot.lua` | 开机画面（安卓 14 风格：黑底 + 居中 logo + 四颗渐次点亮圆点加载器 + 底部灰色状态小字） |
+| `luadb/ui/ui_appmgr.lua` | 应用生命周期管理（open/back 单画布页面切换、应用注册表、共享 toast） |
+| `luadb/ui/ui_settings.lua` | 系统设置（安卓 14 双栏：左分类菜单 + 右详情面板，亮度实际调节 PWM 背光） |
 | `luadb/icons/` | 首页应用图标（56×56 PNG，圆形彩色底 + 白色 Material 风格图形） |
 | `luadb/tools/toollib.lua` | 通用工具函数（数值界定/映射、补零、颜色标签、列表合并、md5 等） |
 | `soc/` | 底层固件 `.soc` |

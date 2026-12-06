@@ -20,7 +20,7 @@ CONF.screen = {
     backlight_duty_max = 100,   -- 最大占空比
     backlight_duty_min = 30,
     tp = { port = 1, pin_rst = 14, pin_int = 51 },
-    font_sizes = { 16, 20, 26, 48 }, -- 界面用到的字号必须都在这里（hzfont 最小 16; 48 为首页大时钟）
+    font_sizes = { 16, 20, 26, 48, 64 }, -- 界面用到的字号必须都在这里（hzfont 最小 16; 48/64 为首页时钟）
 }
 
 CONF.airlink={
