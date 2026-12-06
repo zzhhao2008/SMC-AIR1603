@@ -8,13 +8,16 @@ ui_appmgr.lua -- 轻量应用生命周期管理 + 切换动画 + 共享 toast
   应用页 -> 重建首页。全流程在 sys.taskInit 协程里串行执行, 避免在
   LVGL 事件回调里直接做重活。
 
-切换动画 (安卓 14 应用启动观感):
-  启动: 黑幕渐显的同时, 被点卡片的图标副本放大并飞向屏幕中心
-        (image set_pos + set_zoom, pivot 设在图标中心), 图标就位后
-        在全黑状态下销毁首页/建应用页, 再黑幕渐隐揭出新页面;
-  返回: 黑幕快速压暗盖住应用页, 切回首页后揭开。
-  全程约 0.5s, 每步都是 set_color/set_pos/set_zoom 单属性更新,
-  不重建对象。动画期间 APPS.animating 置位, open/back 互斥。
+切换动画 (实机开销优化版):
+  遮罩全程【不透明】黑幕 —— LVGL 对全不透明图层走免 alpha 混合的
+  快速路径, 避免每步整屏逐像素混合的重绘开销 (渐变遮罩在 1024x600
+  上每步都是一次全屏混合, 实机开销过大)。动画期间只有飞行图标的
+  小块区域在重绘:
+  启动: 不透明黑幕立即盖住首页, 被点卡片的图标副本放大并飞向屏幕
+        中心 (image set_pos + set_zoom, pivot 设在图标中心); 全黑下
+        销毁首页/建应用页, 短暂停留后硬切揭出 (无渐变);
+  返回: 黑幕盖住应用页, 切回首页后硬切揭开。
+  动画期间 APPS.animating 置位, open/back 互斥。
 
 用法:
   1) 应用页模块暴露 { name, start, stop } 并调用
@@ -35,16 +38,16 @@ appmgr = {}
 
 local W, H = UI.W, UI.H
 
--- 动画参数 (步进式单属性更新, 无对象重建, 模拟器/真机通用)
-local VEIL_OPA = 235          -- 黑幕最终透明度 (留一丝透气感)
-local OPEN_STEPS = 7          -- 启动动画步数
-local OPEN_STEP_MS = 35       -- 启动动画步时长 -> 进场约 245ms
-local OUT_STEPS = 7           -- 揭幕步数
-local OUT_STEP_MS = 30        -- 揭幕约 210ms
-local BACK_IN_MS = 25         -- 返回压暗步时长
-local FLY_ICON = 56           -- 飞行图标边长 (与首页 ICON 一致)
-local FLY_ZOOM_MAX = 3        -- 飞行终点放大倍数
-local FLY_RISE = 20           -- 飞行终点相对屏幕中心的抬升
+-- 动画参数 (实机优化: 遮罩全程【不透明】, LVGL 对全不透明图层走免
+-- alpha 混合的快速路径, 避免每步整屏逐像素混合的重绘开销; 动画期间
+-- 只有飞行图标的小块区域在变, 重绘范围小。代价是黑幕不再渐变,
+-- 进出场为硬切。)
+local OPEN_STEPS = 6          -- 图标飞行步数
+local OPEN_STEP_MS = 35      -- 飞行步时长 -> 约 210ms
+local SWITCH_HOLD_MS = 90    -- 全黑停留时间 (给页面构建/渲染留一拍)
+local FLY_ICON = 56          -- 飞行图标边长 (与首页 ICON 一致)
+local FLY_ZOOM_MAX = 3       -- 飞行终点放大倍数
+local FLY_RISE = 20          -- 飞行终点相对屏幕中心的抬升
 
 -- ==================== 应用注册与切换 ====================
 
@@ -53,16 +56,12 @@ function appmgr.register(id, mod)
     APPS.mods[id] = mod
 end
 
--- 黑幕工具
+-- 不透明黑幕: 一次创建即全黑, 期间不再改透明度 (零混合开销)
 local function veilCreate()
     return airui.container({
         x = 0, y = 0, w = W, h = H,
-        color = 0x000000, color_opacity = 0,
+        color = 0x000000, color_opacity = 255,
     })
-end
-
-local function veilSet(veil, opa)
-    pcall(veil.set_color, veil, 0x000000, opa)
 end
 
 -- 拉起应用: 启动动画 -> 销毁首页 -> app.start() -> 揭幕
@@ -79,7 +78,7 @@ function appmgr.open(id, iconX, iconY, iconName)
     end
     APPS.animating = true
     sys.taskInit(function()
-        -- 1) 黑幕渐显 + 图标放大飞向屏幕中心
+        -- 1) 不透明黑幕立即盖住首页, 图标在其上放大飞向屏幕中心
         local veil = veilCreate()
         local fly = nil
         if iconX then
@@ -93,7 +92,6 @@ function appmgr.open(id, iconX, iconY, iconName)
         local ty = math.floor((H - FLY_ICON) / 2) - FLY_RISE
         for i = 1, OPEN_STEPS do
             local t = i / OPEN_STEPS
-            veilSet(veil, math.floor(VEIL_OPA * t))
             if fly then
                 pcall(fly.set_pos, fly,
                     math.floor(iconX + (tx - iconX) * t),
@@ -102,38 +100,30 @@ function appmgr.open(id, iconX, iconY, iconName)
             end
             sys.wait(OPEN_STEP_MS)
         end
-        pcall(fly.set_opacity, fly, 0)
         pcall(fly.destroy, fly)
         fly = nil
 
-        -- 2) 全黑状态下切页。
+        -- 2) 全黑下切页。
         -- 注意 z-order: 新建的页面组件会叠在 veil 之上 (LVGL 后建者在顶,
-        -- binding 无置顶接口), 所以切完页要立刻再造一层全黑 veil2 盖顶;
-        -- 期间不让出协程, LVGL 不渲染, 不会闪出新页面。
+        -- binding 无置顶接口), 所以切完页要再造一层不透明黑幕 veil2 盖顶;
+        -- 两层都是全不透明, 切页过程无混合开销。
         if homeUI_destroy then
             homeUI_destroy()
         end
         APPS.current = id
         mod.start()
-        local veil2 = airui.container({
-            x = 0, y = 0, w = W, h = H,
-            color = 0x000000, color_opacity = VEIL_OPA,
-        })
-        sys.wait(1) -- 让出一帧, 黑幕与新页面一起上屏
+        local veil2 = veilCreate()
         pcall(veil.destroy, veil)
 
-        -- 3) 黑幕渐隐, 揭出新页面
-        for i = OUT_STEPS, 1, -1 do
-            veilSet(veil2, math.floor(VEIL_OPA * i / OUT_STEPS))
-            sys.wait(OUT_STEP_MS)
-        end
+        -- 3) 硬切揭幕 (无渐变, 无混合开销)
+        sys.wait(SWITCH_HOLD_MS)
         pcall(veil2.destroy, veil2)
         APPS.animating = false
         log.info("appmgr", "打开应用", id, mod.name or "")
     end)
 end
 
--- 返回首页: 压暗 -> app.stop() -> 重建首页 -> 揭幕
+-- 返回首页: 黑幕盖住应用页 -> app.stop() -> 重建首页 -> 硬切揭幕
 function appmgr.back()
     if not APPS.current or APPS.animating then
         return
@@ -143,10 +133,7 @@ function appmgr.back()
     APPS.animating = true
     sys.taskInit(function()
         local veil = veilCreate()
-        for i = 1, OPEN_STEPS do
-            veilSet(veil, math.floor(VEIL_OPA * i / OPEN_STEPS))
-            sys.wait(BACK_IN_MS)
-        end
+        sys.wait(SWITCH_HOLD_MS)
         if mod and mod.stop then
             mod.stop()
         end
@@ -154,17 +141,10 @@ function appmgr.back()
         if homeUI_show then
             homeUI_show()
         end
-        -- 同 open: 重建的首页组件在 veil 之上, 需再造全黑 veil2 盖顶再揭
-        local veil2 = airui.container({
-            x = 0, y = 0, w = W, h = H,
-            color = 0x000000, color_opacity = VEIL_OPA,
-        })
-        sys.wait(1)
+        -- 同 open: 重建的首页组件在 veil 之上, 再造一层黑幕盖顶
+        local veil2 = veilCreate()
         pcall(veil.destroy, veil)
-        for i = OUT_STEPS, 1, -1 do
-            veilSet(veil2, math.floor(VEIL_OPA * i / OUT_STEPS))
-            sys.wait(OUT_STEP_MS)
-        end
+        sys.wait(SWITCH_HOLD_MS)
         pcall(veil2.destroy, veil2)
         APPS.animating = false
         log.info("appmgr", "返回首页", id)
