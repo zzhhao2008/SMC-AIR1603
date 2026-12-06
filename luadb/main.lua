@@ -32,7 +32,7 @@ sys.taskInit(function()
         log.error("main", "AirLink 初始化失败，继续启动")
     end
 
-    sys.wait(1000)
+    sys.wait(300)
     bootUI_destroy()
 
     -- 启动链路走完, 显示首页 (参考旧工程 ui_m.lua 布局)

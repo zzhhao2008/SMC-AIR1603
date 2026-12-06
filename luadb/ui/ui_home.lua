@@ -73,6 +73,7 @@ local function lineHeight(fs)
 end
 
 -- 应用条目: name 显示名 / icon 图标 (/luadb/<icon>.png) / cb 点击回调
+-- cb 收到 (iconX, iconY): 被点卡片图标的屏幕坐标, 供启动动画定位
 -- 与旧工程 menueitems 同构; cb 经 ui_appmgr 拉起对应页面
 local APP_ITEMS = {
     { name = "词典",       icon = "dict",     cb = nil },
@@ -85,8 +86,8 @@ local APP_ITEMS = {
     { name = "天气",       icon = "weather",  cb = nil },
     { name = "媒体",       icon = "media",    cb = nil },
     { name = "系统更新",   icon = "ota",      cb = nil },
-    { name = "系统设置",   icon = "settings", cb = function()
-        appmgr.open("settings")
+    { name = "系统设置",   icon = "settings", cb = function(iconX, iconY)
+        appmgr.open("settings", iconX, iconY, "settings")
     end },
 }
 
@@ -187,7 +188,8 @@ local function makeCard(parent, x, y, w, h, item)
         },
         on_click = function()
             if item.cb then
-                item.cb()
+                -- 把被点卡片图标的屏幕坐标带给 cb, 供 appmgr 启动动画定位
+                item.cb(x + 14, y + math.floor((h - ICON) / 2))
             else
                 appmgr.toast(item.name .. " · 功能开发中")
             end
