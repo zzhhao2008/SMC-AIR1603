@@ -18,7 +18,8 @@ CONF.screen = {
     backlight_pwm = 3,   -- 背光 PWM3（GPIO13）
     backlight_freq = 3000,  -- 背光 PWM 频率
     backlight_duty_max = 100,   -- 最大占空比
-    backlight_duty = 50,
+    backlight_duty_min = 30,
     tp = { port = 1, pin_rst = 14, pin_int = 51 },
+    font_sizes = { 16, 20, 26 }, -- 界面用到的字号必须都在这里（hzfont 最小 16）
 }
 

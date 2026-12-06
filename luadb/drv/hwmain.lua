@@ -64,17 +64,34 @@ hw.power_on = function()
     lcd_init()
     sys.wait(100)
     touch_init()
+    hw.blOpen()
+end
+
+hw.setRawBL = function(duty)
+    local setduty_success = pwm.setDuty(S.backlight_pwm, duty)
+    if setduty_success then
+        log.info("main", string.format("call pwm.setDuty(%d, %d) -- 背光: 通道, 占空比%%", S.backlight_pwm, duty))
+    else
+        log.error("main",
+            string.format("call pwm.setDuty(%d, %d) -- 背光: 通道, 占空比%%", S.backlight_pwm, duty))
+    end
 end
 
 hw.blBrightness = function(brightness)
-    log.info("main",
-        string.format("call pwm.setup(%d, %d, %d) -- 背光: 通道, 频率Hz, 占空比%%", S.backlight_pwm,
-            S.backlight_freq, S.backlight_duty))
-    if pwm.setup(S.backlight_pwm, S.backlight_freq, S.backlight_duty) then
-        log.info("main", string.format("call pwm.start(%d) -- 背光通道", S.backlight_pwm))
-        pwm.start(S.backlight_pwm)
-        log.info("main", "背光已点亮")
-    else
-        log.error("main", "背光 PWM 初始化失败，请确认 PWM 通道")
-    end
+    local newBrightness = tonumber(brightness) or 100
+    newBrightness = limitNumber(newBrightness, 0, 100)
+    SYS_STA.BL_BRIGHTNESS = newBrightness
+    local duty = mapNumber(brightness, 0, 100, S.backlight_duty_min, S.backlight_duty_max)
+    hw.setRawBL(duty)
+end
+
+hw.blOpen = function()
+    SYS_STA.BL_STATUS = CONSTS.BL_OPEN
+    hw.blBrightness(SYS_STA.BL_BRIGHTNESS)
+    log.info("BL", "背光已打开", SYS_STA.BL_BRIGHTNESS)
+end
+
+hw.blClose = function()
+    SYS_STA.BL_STATUS = CONSTS.BL_CLOSE
+    hw.setRawBL(0)
 end

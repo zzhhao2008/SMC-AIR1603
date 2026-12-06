@@ -1,8 +1,9 @@
-PROJECT = "servo_ui"
-VERSION = "2.0.0"
+PROJECT = "SMC_AIR1603"
+VERSION = "0.1.0"
 
 require "conf"
 require "status"
+require "toollib"
 require "hwmain"
 
 -- ==================== 触摸 ====================
@@ -35,6 +36,7 @@ sys.taskInit(function()
     hw.power_on()
 
     init_airui()
+    preConverseFonts()
 
     kb_test()
 end)
