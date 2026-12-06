@@ -24,6 +24,7 @@ local function touch_init()
     if dev then
         airui.device_bind_touch(dev)
         log.info("main", "GT911 触摸初始化完成")
+        SYS_STA.TP_INITTED = true
         return true
     end
     log.error("main", "触摸初始化失败，按钮将无法点击")
@@ -42,6 +43,7 @@ local function lcd_init()
     if info.backend ~= "display" then
         log.warn("main", "固件缺少 display 核心库（当前走旧 lcd 后端），建议升级 Air1603 V1028")
     end
+    SYS_STA.LCD_INITTED = true
 end
 
 -- ==================== 上电时序 ====================
