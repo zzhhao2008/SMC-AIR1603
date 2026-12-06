@@ -48,6 +48,20 @@ end
 
 local lastDuty = 0
 
+-- 全局只注册一次 PWM 事件回调（pwm.on 全局唯一，重复调用会覆盖）。
+-- 必须在任何 step_start 之前注册，否则 EV_STEP_DONE 收不到；
+-- step 队列执行完后硬件停止输出，全靠本回调恢复正常 PWM 输出。
+pwm.on(function(channel, event, param)
+    if channel ~= S.backlight_pwm then
+        return
+    end
+    if event == pwm.EV_STEP_DONE then
+        -- 队列结束后恢复常规 PWM，落到目标占空比（precision 默认 100，即百分比）
+        pwm.setDuty(S.backlight_pwm, lastDuty)
+        log.info("BL", "背光已设置", lastDuty)
+    end
+end)
+
 -- ==================== 上电时序 ====================
 hw.power_on = function()
     -- 背光 PWM 先给 0 占空比，UI 就绪后再点亮，避免上电花屏
@@ -70,6 +84,8 @@ end
 
 hw.setRawBL = function(duty)
     duty = math.ceil(duty)
+    pwm.setDuty(S.backlight_pwm, duty)
+    --[[
     sys.taskInit(function()
         pwm.step_clear(S.backlight_pwm)
         local step = 1
@@ -77,26 +93,19 @@ hw.setRawBL = function(duty)
             step = -1
         end
         for i = lastDuty, duty, step do
-            pwm.step_add(S.backlight_pwm, S.backlight_freq, i, 2)
-            log.info("BL", "背光步进:", i)
+            -- step_add 的 duty 单位是千分比(0~1000)，CONF 里是百分比，需 *10
+            pwm.step_add(S.backlight_pwm, S.backlight_freq, i * 10, 2)
         end
-        log.info("BL", "背光设置队列：", (lastDuty - duty) * 2)
         pwm.step_start(S.backlight_pwm)
         lastDuty = duty
-        pwm.on(function(channel, event, param)
-            if event == pwm.EV_STEP_DONE then
-                pwm.setDuty(S.backlight_pwm, lastDuty)
-                log.info("BL", "背光已设置", lastDuty)
-            end
-        end)
-    end)
+    end)]]
 end
 
 hw.blBrightness = function(brightness)
     local newBrightness = tonumber(brightness) or 100
     newBrightness = limitNumber(newBrightness, 0, 100)
     SYS_STA.BL_BRIGHTNESS = newBrightness
-    local duty = mapNumber(brightness, 0, 100, S.backlight_duty_min, S.backlight_duty_max)
+    local duty = mapNumber(newBrightness, 0, 100, S.backlight_duty_min, S.backlight_duty_max)
     hw.setRawBL(duty)
     log.info("BL", "背光已打开", SYS_STA.BL_BRIGHTNESS)
 end
