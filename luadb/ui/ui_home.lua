@@ -1,20 +1,27 @@
 --[[
-ui_home.lua -- 首页 (参考旧项目 ui_m.lua 布局, 现代深色主题, 适配 1024x600 airui)
+ui_home.lua -- 首页 (参考旧项目 ui_m.lua 布局, 安卓 14 风格深色主题, 适配 1024x600 airui)
 
 结构:
   背景:    优先加载壁纸图 (bg_home.jpg/png), 缺失时降级为单 shape 绘制的
            16 段垂直渐变 (深蓝 -> 近黑), 无资源依赖;
   顶部:    左侧大号时钟 (hero) + 问候语/日期, 右侧 WiFi 与版本"胶囊"状态条;
-  下方:    4 列半透明毛玻璃卡片网格, 白字 + 彩色代表字色块 + 右侧箭头。
+  下方:    4 列半透明毛玻璃卡片网格, 应用图标 (安卓 14 圆形彩色底 + 白色
+           Material 风格图形, 预制在 /luadb/icons/*.png) + 白字名称。
+
+实测经验 (PC 模拟器 1.25 倍缩放截图逐像素核对过):
+  * airui.button 有默认内边距, 子控件坐标是相对"内容区"而非边框,
+    必须在 style 里显式 pad = 0, 否则整排子控件右移 ~20px;
+  * hzfont 实际行高明显大于字号, label 高度按 1.6 倍字号给, 小了 CJK
+    字形下半被裁; label 只做水平对齐, 垂直居中一律靠 y 手动摆;
+  * lvgl msgbox 走 LVGL 默认主题, 文字字号失控, 本页提示用自制 toast
+    (深色圆角胶囊, 底部居中, 1.5s 自动隐藏) 替代。
 
 要点:
-  * 条目在 APP_ITEMS 里按 { name, tag, color, cb } 描述, 与旧工程 menueitems
+  * 条目在 APP_ITEMS 里按 { name, icon, cb } 描述, 与旧工程 menueitems
     同构: 业务页面就绪后给 cb 填回调即可, 增删条目只改表, 布局自动重排;
-    未填 cb 的条目点击弹"功能开发中"提示 (msgbox 缺失时退化为日志);
+    未填 cb 的条目点击弹 toast"功能开发中";
   * 控件一次性构建常驻; 每秒只刷新时钟文本, 日期/问候/WiFi 仅在内容
     变化时 set_text, 避免每秒重复重绘同一内容;
-  * 毛玻璃卡片 = 白底 + 低透明度 (style.bg_opa), 叠在壁纸/渐变上;
-    固件不支持透明度时卡片会显示为实心白, 不影响功能;
   * 时钟大字号 (48) 必须在 conf.lua 的 CONF.screen.font_sizes 中声明,
     否则 hzfont 不预转换, 渲染成方框且不报错;
   * 模块顶层不创建任何 UI 组件 (airui.init 之前加载本模块是安全的),
@@ -28,12 +35,13 @@ local W, H = UI.W, UI.H
 local COLORS = {
     TEXT_MAIN = 0xFFFFFF, -- 主文字 (纯白)
     TEXT_SOFT = 0xE8EEF7, -- 问候语
-    TEXT_SUB  = 0x9FB0C8, -- 次要文字 (日期/箭头)
+    TEXT_SUB  = 0x9FB0C8, -- 次要文字 (日期)
     CHIP_TEXT = 0xD7E1F0, -- 胶囊内文字
     CARD_BG   = 0xFFFFFF, -- 卡片底色 (低透明度)
     CARD_OPA  = 30,       -- 卡片透明度 0-255 (毛玻璃效果)
     CARD_DOWN_OPA = 56,   -- 按下态透明度 (变亮反馈)
     CHIP_OPA  = 36,       -- 状态胶囊透明度
+    TOAST_BG  = 0x1C2530, -- toast 胶囊底色
 }
 
 -- 壁纸候选路径 (取第一个存在的; 全缺失时用代码渐变)
@@ -58,28 +66,28 @@ local GAPX = 16       -- 列间距
 local GAPY = 16       -- 行间距
 local BOTTOM = 28     -- 底部留白
 local CARD_H = 96     -- 卡片高度
-local BADGE = 44      -- 代表字色块边长
+local ICON = 56       -- 应用图标边长 (安卓 14 圆形彩色底)
 local CHIP_H = 38     -- 状态胶囊高度
 
--- hzfont 行高估算: label 只做水平对齐, 垂直居中一律靠 y 手动摆放
+-- hzfont 行高实测偏大: label 高度按 1.6 倍字号给, 防止 CJK 字形下半被裁
 local function lineHeight(fs)
-    return math.floor(fs * 1.35)
+    return math.floor(fs * 1.6)
 end
 
--- 应用条目: name 显示名 / tag 色块代表字 / color 色块颜色 / cb 点击回调
--- 条目与颜色沿自旧工程 menueitems; cb 待业务页面就绪后填入
+-- 应用条目: name 显示名 / icon 图标 (/luadb/icons/<icon>.png) / cb 点击回调
+-- 与旧工程 menueitems 同构; cb 待业务页面就绪后填入
 local APP_ITEMS = {
-    { name = "词典",       tag = "词", color = 0x3D7BF7 },
-    { name = "函数图像",   tag = "函", color = 0x1F9E92 },
-    { name = "科学计算器", tag = "算", color = 0x5B57C9 },
-    { name = "知识点手册", tag = "知", color = 0xCE7E12 },
-    { name = "元素周期表", tag = "元", color = 0x8B5CF6 },
-    { name = "番茄钟",     tag = "茄", color = 0xE25A4C },
-    { name = "日历",       tag = "历", color = 0xDD5C56 },
-    { name = "天气",       tag = "天", color = 0x2E9BE0 },
-    { name = "媒体",       tag = "媒", color = 0xD2588C },
-    { name = "系统更新",   tag = "升", color = 0x2FA268 },
-    { name = "系统设置",   tag = "设", color = 0x7C8CA6 },
+    { name = "词典",       icon = "dict",     cb = nil },
+    { name = "函数图像",   icon = "graph",    cb = nil },
+    { name = "科学计算器", icon = "calc",     cb = nil },
+    { name = "知识点手册", icon = "klg",      cb = nil },
+    { name = "元素周期表", icon = "periodic", cb = nil },
+    { name = "番茄钟",     icon = "timer",    cb = nil },
+    { name = "日历",       icon = "calen",    cb = nil },
+    { name = "天气",       icon = "weather",  cb = nil },
+    { name = "媒体",       icon = "media",    cb = nil },
+    { name = "系统更新",   icon = "ota",      cb = nil },
+    { name = "系统设置",   icon = "settings", cb = nil },
 }
 
 -- WiFi 状态文案 (SYS_STA.WIFI_STATUS -> CONSTS.WIFI_*)
@@ -98,24 +106,52 @@ local WEEK = { "周日", "周一", "周二", "周三", "周四", "周五", "周�
 
 local built = false
 local bgRoot = nil        -- 内容根容器 (透明), destroy 它即清掉全部内容
-local bgLayers = {}       -- 背景层 (壁纸图或渐变 shape, 与 bgRoot 平级)
+local bgLayers = {}       -- 背景层 + toast (与 bgRoot 平级, 后建在上)
 local loopTimer = nil
 local homeClock, homeGreet, homeDate, homeWifiLabel
+local toastBox, toastLabel, toastTimer
 local lastDateStr, lastGreetStr, lastWifiStr
 
 -- ====================================================================
--- 点击提示: 业务未就绪的条目弹"功能开发中"
+-- toast 提示: 深色圆角胶囊底部居中, 1.5s 自动隐藏
+-- (lvgl msgbox 无法控制字号, 弃用)
 -- ====================================================================
 
-local function toast(name)
-    -- msgbox 在部分固件版本上可能缺失, pcall 兜底退化为日志
-    local ok = pcall(airui.msgbox, {
-        text = name .. " · 功能开发中",
-        timeout = 1200,
+local TOAST_W, TOAST_H = 360, 52
+
+local function toastCreate()
+    toastBox = airui.container({
+        x = math.floor((W - TOAST_W) / 2), y = H - 120,
+        w = TOAST_W, h = TOAST_H,
+        color = COLORS.TOAST_BG, color_opacity = 242,
+        radius = math.floor(TOAST_H / 2),
     })
-    if not ok then
-        log.info("home", "功能开发中", name)
+    toastLabel = airui.label({
+        parent = toastBox,
+        x = 0, y = math.floor((TOAST_H - lineHeight(16)) / 2),
+        w = TOAST_W, h = lineHeight(16),
+        text = "",
+        font_size = 16,
+        color = 0xFFFFFF,
+        align = airui.TEXT_ALIGN_CENTER,
+    })
+    pcall(toastBox.hide, toastBox)
+end
+
+local function toast(name)
+    if not toastBox then
+        return
     end
+    pcall(toastLabel.set_text, toastLabel, name .. " · 功能开发中")
+    pcall(toastBox.open, toastBox)
+    if toastTimer then
+        sys.timerStop(toastTimer)
+    end
+    toastTimer = sys.timerStart(function()
+        if toastBox then
+            pcall(toastBox.hide, toastBox)
+        end
+    end, 1500)
 end
 
 -- ====================================================================
@@ -174,8 +210,9 @@ local function makeChip(x, w, text)
 end
 
 -- ====================================================================
--- 单张卡片: 半透明白底圆角 + 左侧彩色代表字 + 白字名称 + 右侧箭头
--- 按钮做卡片底 (自带按下变亮), 色块/文字作为子控件叠加
+-- 单张卡片: 半透明毛玻璃 + 安卓 14 风格应用图标 + 白字名称
+-- 按钮 style 必须 pad = 0: button 自带默认内边距, 子控件坐标是相对
+-- 内容区的, 不清零会整体右移 ~20px (实测踩坑)
 -- ====================================================================
 
 local function makeCard(parent, x, y, w, h, item)
@@ -187,6 +224,7 @@ local function makeCard(parent, x, y, w, h, item)
             bg_opa = COLORS.CARD_OPA,
             border_width = 0,
             radius = 16,
+            pad = 0,
             pressed_bg_color = COLORS.CARD_BG,
             pressed_bg_opa = COLORS.CARD_DOWN_OPA,
         },
@@ -199,44 +237,22 @@ local function makeCard(parent, x, y, w, h, item)
         end,
     })
 
-    -- 左侧色块底 + 代表字 (白字, 与旧工程一致)
-    local by = math.floor((h - BADGE) / 2)
-    airui.container({
+    -- 应用图标 (圆形彩色底白图形, 预制 PNG)
+    airui.image({
         parent = card,
-        x = 14, y = by,
-        w = BADGE, h = BADGE,
-        color = item.color or 0x3D7BF7,
-        radius = 12,
-    })
-    airui.label({
-        parent = card,
-        x = 14, y = by + math.floor((BADGE - lineHeight(20)) / 2),
-        w = BADGE, h = lineHeight(20),
-        text = item.tag or "",
-        font_size = 20,
-        color = 0xFFFFFF,
-        align = airui.TEXT_ALIGN_CENTER,
+        x = 14, y = math.floor((h - ICON) / 2),
+        w = ICON, h = ICON,
+        src = "/luadb/" .. (item.icon or "dict") .. ".png",
     })
 
-    -- 名称 (白字)
+    -- 名称 (白字, 图标右侧)
     airui.label({
         parent = card,
-        x = 14 + BADGE + 12, y = math.floor((h - lineHeight(20)) / 2),
-        w = w - (14 + BADGE + 12) - 30, h = lineHeight(20),
+        x = 14 + ICON + 14, y = math.floor((h - lineHeight(20)) / 2),
+        w = w - (14 + ICON + 14) - 12, h = lineHeight(20),
         text = item.name or "",
         font_size = 20,
         color = COLORS.TEXT_MAIN,
-    })
-
-    -- 右侧箭头 (纯装饰)
-    airui.label({
-        parent = card,
-        x = w - 28, y = math.floor((h - lineHeight(16)) / 2),
-        w = 16, h = lineHeight(16),
-        text = ">",
-        font_size = 16,
-        color = COLORS.TEXT_SUB,
-        align = airui.TEXT_ALIGN_CENTER,
     })
 end
 
@@ -330,7 +346,7 @@ function homeUI_show()
     -- 左侧 hero 大时钟 (对应旧主屏 hourLabel)
     homeClock = airui.label({
         parent = bgRoot,
-        x = MX, y = 18, w = 300, h = 66,
+        x = MX, y = 12, w = 300, h = lineHeight(48),
         text = "00:00:00",
         font_size = 48,
         color = COLORS.TEXT_MAIN,
@@ -338,14 +354,14 @@ function homeUI_show()
     -- 问候语 + 日期 (时钟右侧)
     homeGreet = airui.label({
         parent = bgRoot,
-        x = MX + 312, y = 30, w = 240, h = lineHeight(20),
+        x = MX + 312, y = 26, w = 240, h = lineHeight(20),
         text = "",
         font_size = 20,
         color = COLORS.TEXT_SOFT,
     })
     homeDate = airui.label({
         parent = bgRoot,
-        x = MX + 312, y = 62, w = 340, h = lineHeight(16),
+        x = MX + 312, y = 64, w = 340, h = lineHeight(16),
         text = "",
         font_size = 16,
         color = COLORS.TEXT_SUB,
@@ -359,6 +375,10 @@ function homeUI_show()
     -- 卡片网格 (构建后常驻)
     buildGrid(bgRoot)
 
+    -- toast (最后建, 保证浮在最上层)
+    toastCreate()
+    table.insert(bgLayers, toastBox)
+
     refresh()
     loopTimer = sys.timerLoopStart(refresh, 1000)
     log.info("home", "首页已显示", #APP_ITEMS .. " 个应用入口")
@@ -370,6 +390,10 @@ function homeUI_destroy()
         sys.timerStop(loopTimer)
         loopTimer = nil
     end
+    if toastTimer then
+        sys.timerStop(toastTimer)
+        toastTimer = nil
+    end
     if bgRoot then
         pcall(bgRoot.destroy, bgRoot)
         bgRoot = nil
@@ -379,6 +403,7 @@ function homeUI_destroy()
         bgLayers[i] = nil
     end
     homeClock, homeGreet, homeDate, homeWifiLabel = nil, nil, nil, nil
+    toastBox, toastLabel = nil, nil
     lastDateStr, lastGreetStr, lastWifiStr = nil, nil, nil
     built = false
 end

@@ -44,7 +44,9 @@
 | `luadb/drv/hwmain.lua` | 硬件编排：上电时序、显示/触摸初始化、背光控制（`hw.*`） |
 | `luadb/drv/exd_air8607_rgb.lua` | 显示 IC 初始化扩展库，双后端自适应（`display` 优先，缺库降级 `lcd`） |
 | `luadb/drv/airui_ini.lua` | `airui` 初始化与 hzfont 字号预转换 |
-| `luadb/ui/ui_home.lua` | 首页（现代深色主题：壁纸/渐变背景 + 顶部时钟问候/状态胶囊 + 4 列毛玻璃卡片网格） |
+| `luadb/ui/ui_home.lua` | 首页（安卓 14 风格深色主题：壁纸/渐变背景 + 时钟问候/状态胶囊 + 4 列毛玻璃卡片，圆形彩色应用图标） |
+| `luadb/ui/ui_boot.lua` | 开机画面（安卓 14 风格：黑底 + 居中 logo + 四颗渐次点亮圆点加载器 + 底部灰色状态小字） |
+| `luadb/icons/` | 首页应用图标（56×56 PNG，圆形彩色底 + 白色 Material 风格图形） |
 | `luadb/tools/toollib.lua` | 通用工具函数（数值界定/映射、补零、颜色标签、列表合并、md5 等） |
 | `soc/` | 底层固件 `.soc` |
 
@@ -92,5 +94,7 @@ main.lua
 
 - `hzfont` 最小字号 16，`conf.lua` 的 `font_sizes` 必须覆盖界面用到的所有字号，漏配不报错、只渲染方框；
 - 首页壁纸取 `/luadb/bg_home.jpg`（1024×600，与屏幕同比例），文件缺失时自动降级为代码绘制的深蓝渐变背景；
+- airui.button 有默认内边距，子控件坐标相对内容区：卡片内元素定位必须 `style.pad = 0`，否则整体右移约 20px（模拟器实测踩坑）；
+- hzfont 实际行高大于字号，label 高度按 1.6 倍字号设置，过小 CJK 字形下半被裁；LVGL msgbox 无法控制字号，页面提示用自制 toast 替代；
 - 固件缺少 `display` 核心库时会走旧 `lcd` 后端，部分 airui 特性可能不可用，建议使用 V1028 及以上固件；
 - `hw.blBrightness` 映射的占空比下限为 30（`backlight_duty_min`），避免低亮度频闪/熄灭。
