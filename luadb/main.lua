@@ -35,6 +35,9 @@ sys.taskInit(function()
     sys.wait(1000)
     bootUI_destroy()
 
+    -- 启动链路走完, 显示首页 (参考旧工程 ui_m.lua 布局)
+    homeUI_show()
+
     SYS_STA.SYS_STATUS = CONSTS.SYS_NORMAL -- 启动链路走完，系统进入正常运行态
 end)
 

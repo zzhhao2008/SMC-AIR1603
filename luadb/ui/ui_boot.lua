@@ -1,6 +1,6 @@
 -- logo 尺寸（1:1 居中显示，不缩放）
-local LOGO_SIZE = 128
-
+local LOGO_SIZE_X = 400
+local LOGO_SIZE_Y = 258
 -- logo 首帧上屏余量：airui 首帧刷新是异步的，RGB 帧缓冲跨热复位不清屏，
 -- 背光早于首帧会把上一次会话的残留画面闪给用户（闪屏）。
 -- 按屏幕尺寸取值：10寸 100ms、7寸 200ms；未列尺寸默认 100ms，真机闪屏时按表补
@@ -54,9 +54,9 @@ local function logo_show()
     end
     if logo_path then
         logo_img = airui.image({
-            x = math.floor((UI.W - LOGO_SIZE) / 2),
-            y = math.floor((UI.H - LOGO_SIZE) / 2),
-            w = LOGO_SIZE, h = LOGO_SIZE,
+            x = math.floor((UI.W - LOGO_SIZE_X) / 2),
+            y = math.floor((UI.H - LOGO_SIZE_Y) / 2),
+            w = LOGO_SIZE_X, h = LOGO_SIZE_Y,
             src = logo_path,
         })
         log.info("boot_ui", "LOGO 显示", logo_path)
