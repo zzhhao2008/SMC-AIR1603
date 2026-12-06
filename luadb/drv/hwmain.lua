@@ -7,6 +7,7 @@ if not CONF then
 end
 
 require "airui_ini"
+require "airlinker"
 
 local exd = require "exd_air8607_rgb"
 

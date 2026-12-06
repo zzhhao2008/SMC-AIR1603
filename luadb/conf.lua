@@ -23,3 +23,13 @@ CONF.screen = {
     font_sizes = { 16, 20, 26 }, -- 界面用到的字号必须都在这里（hzfont 最小 16）
 }
 
+CONF.airlink={
+    drv = "air6205",          -- AirLinker WiFi 从机驱动类型
+    id = 0,                   -- airlink 实例编号
+    uart = 1,
+    baud = 2000000,
+    -- sta_adapter = socket.LWIP_USER0, -- 可选：指定 WiFi STA 绑定的网卡，缺省由驱动自动处理
+    ready_timeout = 10000,    -- AirLink 链路就绪超时(ms)
+    connect_timeout = 30000,  -- WiFi 连接超时(ms)
+}
+
