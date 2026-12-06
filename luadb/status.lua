@@ -31,6 +31,8 @@ SYS_STA = {
 
     LCD_INITTED = false,
     TP_INITTED = false,
+    UI_INITTED = false,  -- airui 框架初始化完成
+    BOOT_UI = false,     -- 开机界面是否显示中
     BL_BRIGHTNESS = 100,
     BL_STATUS = 0, -- 屏幕背光状态
 

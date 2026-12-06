@@ -12,6 +12,28 @@ local BOOT_BACKLIGHT_DELAY_BY_SIZE = {
 local bg_shape
 local logo_img
 
+-- 底部状态标签：显示当前正在进行的操作
+-- 字号 16 为 hzfont 下限，必须在 CONF.screen.font_sizes 中预转换过
+local status_label
+local pendingStatus = "正在启动..."
+local STATUS_FONT = 16
+local STATUS_H = 28
+local STATUS_MARGIN = 12
+
+-- 创建底部状态标签（依赖 hzfont 已预转换，故在 bootUI_init 时创建）
+local function status_show()
+    status_label = airui.label({
+        x = 0,
+        y = UI.H - STATUS_H - STATUS_MARGIN,
+        w = UI.W,
+        h = STATUS_H,
+        text = pendingStatus,
+        font_size = STATUS_FONT,
+        color = 0xFFFFFF,
+        align = airui.TEXT_ALIGN_CENTER,
+    })
+end
+
 -- 画开机 logo：黑色全屏背景 + logo 图居中（裸 airui 形状，零字体/主题依赖）
 local function logo_show()
     bg_shape = airui.shape({
@@ -53,12 +75,36 @@ local function logo_hide()
         pcall(bg_shape.destroy, bg_shape)
         bg_shape = nil
     end
+    if status_label then
+        pcall(status_label.destroy, status_label)
+        status_label = nil
+    end
 end
 
 function bootUI_init()
-    return logo_show()
+    logo_show()
+    status_show()
+    SYS_STA.BOOT_UI = true
+    log.info("boot_ui", "开机界面就绪", pendingStatus)
+    return true
+end
+
+-- 更新开机界面底部状态文字（bootUI_init 之前调用会缓存，创建标签时生效）
+function bootUI_status(text)
+    pendingStatus = tostring(text or "")
+    if status_label then
+        local ok = pcall(status_label.set_text, status_label, pendingStatus)
+        if not ok then
+            log.warn("boot_ui", "状态标签刷新失败，重建", pendingStatus)
+            pcall(status_label.destroy, status_label)
+            status_label = nil
+            status_show()
+        end
+    end
+    return true
 end
 
 function bootUI_destroy()
+    SYS_STA.BOOT_UI = false
     return logo_hide()
 end

@@ -10,6 +10,8 @@ function init_airui()
     end
     airui.set_rotation(S.rotation or 0)
     SYS_STA.LCD_INITTED = true
+    SYS_STA.UI_INITTED = true
+    sys.publish(EVENTS.LVGL_INITED) -- UI 框架初始化完成事件
     return true
 end
 -- 预先转换字体

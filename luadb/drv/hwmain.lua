@@ -26,6 +26,7 @@ local function touch_init()
         airui.device_bind_touch(dev)
         log.info("main", "GT911 触摸初始化完成")
         SYS_STA.TP_INITTED = true
+        sys.publish(EVENTS.LVGL_TOUCH_REG) -- 触摸注册完成事件
         return true
     end
     log.error("main", "触摸初始化失败，按钮将无法点击")
@@ -45,6 +46,7 @@ local function lcd_init()
         log.warn("main", "固件缺少 display 核心库（当前走旧 lcd 后端），建议升级 Air1603 V1028")
     end
     SYS_STA.LCD_INITTED = true
+    sys.publish(EVENTS.LCD_INITED, info.backend) -- 显示初始化完成事件，附带渲染后端
 end
 
 local lastDuty = 0

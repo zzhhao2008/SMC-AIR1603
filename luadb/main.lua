@@ -11,16 +11,31 @@ require "ui"
 
 -- ==================== 主流程 ====================
 sys.taskInit(function()
-    hw.power_on()
+    hw.power_on()                          -- LCD/触摸初始化（内部发布 LCD_INITED / LVGL_TOUCH_REG）
+    bootUI_status("硬件初始化完成")        -- bootUI_init 前调用会缓存，标签创建后生效
 
-    init_airui()
+    init_airui()                           -- 发布 LVGL_INITED
+    bootUI_status("UI 框架就绪")
+
     preConverseFonts()
-    bootUI_init()
+    bootUI_status("字体加载完成")
+
+    bootUI_init()                          -- 开机界面：logo + 底部状态标签
     sys.wait(10)
     hw.blOpen()
-    airlinker.init()
+
+    bootUI_status("AirLink 初始化...")
+    if airlinker.init() then
+        bootUI_status("启动完成")
+    else
+        bootUI_status("AirLink 初始化失败")
+        log.error("main", "AirLink 初始化失败，继续启动")
+    end
+
     sys.wait(1000)
     bootUI_destroy()
+
+    SYS_STA.SYS_STATUS = CONSTS.SYS_NORMAL -- 启动链路走完，系统进入正常运行态
 end)
 
 sys.run()
