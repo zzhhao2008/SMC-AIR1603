@@ -36,14 +36,3 @@ SYS_STA = {
 
     SYS_STATUS = 1 -- 系统整体状态
 }
-
-SYS = {} -- 系统操作库
-
-function SYS.TAGSTA(newsta)
-    if newsta == nil then
-        return SYS_STA
-    else
-        log.info(DBG_TAG, "更改系统状态：", newsta)
-        SYS_STA = newsta
-    end
-end
