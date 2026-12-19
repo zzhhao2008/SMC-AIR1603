@@ -32,16 +32,6 @@ sys.taskInit(function()
         log.error("main", "AirLink 初始化失败，继续启动")
     end
 
-    sys.taskInit(function()
-        airlinker.wlanOpen()
-        sys.subscribe(EVENTS.WLAN_SCAN_DONE, function()
-            local ress = airlinker.getScanResult()
-            log.info("main", "扫描结果", #ress .. " 个热点")
-            log.info("main", "扫描结果", json.encode(ress))
-        end)
-        airlinker.scan()
-    end)
-
     sys.wait(300)
     bootUI_destroy()
 
