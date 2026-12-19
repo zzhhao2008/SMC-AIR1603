@@ -11,16 +11,16 @@ require "ui"
 
 -- ==================== 主流程 ====================
 sys.taskInit(function()
-    hw.power_on()                          -- LCD/触摸初始化（内部发布 LCD_INITED / LVGL_TOUCH_REG）
-    bootUI_status("硬件初始化完成")        -- bootUI_init 前调用会缓存，标签创建后生效
+    hw.power_on() -- LCD/触摸初始化（内部发布 LCD_INITED / LVGL_TOUCH_REG）
+    bootUI_status("硬件初始化完成") -- bootUI_init 前调用会缓存，标签创建后生效
 
-    init_airui()                           -- 发布 LVGL_INITED
+    init_airui() -- 发布 LVGL_INITED
     bootUI_status("UI 框架就绪")
 
     preConverseFonts()
     bootUI_status("字体加载完成")
 
-    bootUI_init()                          -- 开机界面：logo + 底部状态标签
+    bootUI_init() -- 开机界面：logo + 底部状态标签
     sys.wait(10)
     hw.blOpen()
 
@@ -31,6 +31,16 @@ sys.taskInit(function()
         bootUI_status("AirLink 初始化失败")
         log.error("main", "AirLink 初始化失败，继续启动")
     end
+
+    sys.taskInit(function()
+        airlinker.wlanOpen()
+        sys.subscribe(EVENTS.WLAN_SCAN_DONE, function()
+            local ress = airlinker.getScanResult()
+            log.info("main", "扫描结果", #ress .. " 个热点")
+            log.info("main", "扫描结果", json.encode(ress))
+        end)
+        airlinker.scan()
+    end)
 
     sys.wait(300)
     bootUI_destroy()

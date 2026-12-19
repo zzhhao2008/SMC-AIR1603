@@ -24,11 +24,9 @@ CONF.screen = {
 }
 
 CONF.airlink={
-    drv = "air6205",          -- AirLinker WiFi 从机驱动类型
-    id = 0,                   -- airlink 实例编号
     uart = 1,
     baud = 2000000,
-    -- sta_adapter = socket.LWIP_USER0, -- 可选：指定 WiFi STA 绑定的网卡，缺省由驱动自动处理
+    -- placeholder_ssid = "luatos", -- 占位 SSID：仅用于完成 6205 WLAN 硬件初始化
     ready_timeout = 10000,    -- AirLink 链路就绪超时(ms)
     connect_timeout = 30000,  -- WiFi 连接超时(ms)
 }
