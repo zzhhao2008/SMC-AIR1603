@@ -17,6 +17,9 @@ CONSTS = {
     BL_OPEN = 1,
     BL_CLOSE = 0,
 
+    AUDIO_IDLE = 0,
+    AUDIO_PLAYING = 1,
+
     SYS_BOOTING = 1,
     SYS_NORMAL = 2,
     SYS_SLEEP = 3
@@ -35,6 +38,11 @@ SYS_STA = {
     BOOT_UI = false,     -- 开机界面是否显示中
     BL_BRIGHTNESS = 100,
     BL_STATUS = 0, -- 屏幕背光状态
+
+    AUDIO_INITTED = false, -- 音频驱动是否初始化完成
+    AUDIO_STATUS = 0,      -- CONSTS.AUDIO_IDLE / AUDIO_PLAYING
+    AUDIO_VOLUME = 70,     -- 当前音量 0~100
+    AUDIO_PA = 0,          -- PA 功放电源状态：1=开 0=关（播放期间由 exaudio 托管）
 
     SYS_STATUS = 1 -- 系统整体状态
 }
@@ -56,6 +64,9 @@ EVENTS = ({
     LVGL_INITED = 101, -- LVGL初始化完成
     LVGL_TOUCH_REG = 102, -- 触摸屏注册完成
     SD_CARD_MNT = 103, -- SD卡挂载完成
+
+    AUDIO_PLAY_START = "AUDIO_PLAY_START", -- 音频开始播放(jobId, type, content)
+    AUDIO_PLAY_DONE = "AUDIO_PLAY_DONE",   -- 音频播放结束(jobId, reason, type, content)
 
     APP_CURRENT_STOP = 200,
     APP_CURRENT_STOP_FORCE = 201,

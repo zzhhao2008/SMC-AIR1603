@@ -31,3 +31,14 @@ CONF.airlink={
     connect_timeout = 30000,  -- WiFi 连接超时(ms)
 }
 
+-- ==================== 音频 / PA / TTS ====================
+CONF.audio = {
+    model = "dac",        -- 内置 DAC 输出（Air1603 无 I2S 录音）
+    pa_ctrl = 73,         -- PA 功放使能脚：Air1603/8607 开发板 IO73（Air1601 V1.1=IO12，V1.2=IO73）
+    pa_on_level = 1,      -- PA 打开电平：1=高电平使能
+    dac_delay = 6,        -- DAC 启动前冗余时间，单位 100ms
+    volume = 70,          -- 默认音量 0~100
+    play_timeout = 60000, -- 单次播放等待结束回调超时(ms)
+    queue_max = 8,        -- 播放排队上限
+}
+

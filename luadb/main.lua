@@ -6,6 +6,7 @@ require "status"
 require "toollib"
 require "kvdb"
 require "hwmain"
+require "audiotts"
 
 require "ui"
 
@@ -23,6 +24,13 @@ sys.taskInit(function()
     bootUI_init() -- 开机界面：logo + 底部状态标签
     sys.wait(10)
     hw.blOpen()
+
+    bootUI_status("音频初始化...")
+    if audrv.init() then
+        log.info("main", "音频初始化完成", "PA=IO" .. CONF.audio.pa_ctrl, "vol=" .. SYS_STA.AUDIO_VOLUME)
+    else
+        log.error("main", "音频初始化失败，继续启动")
+    end
 
     bootUI_status("AirLink 初始化...")
     if airlinker.init() then
